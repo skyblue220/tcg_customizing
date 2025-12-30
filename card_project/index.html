@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>카드 게임 에디터</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1> 카드 게임 에디터</h1>
+      <p>룰셋별 카드 편집 시스템</p>
+    </header>
+
+    <!-- 상태 표시 -->
+    <div class="status-bar">
+      <span id="statusText">준비 완료</span>
+    </div>
+
+    <main>
+      <!-- 섹션 1: 룰셋 관리 -->
+      <section class="section">
+        <h2>🎮 룰셋 관리</h2>
+        
+        <div class="ruleset-controls">
+          <div class="input-group">
+            <input 
+              type="text" 
+              id="newRuleSetName" 
+              placeholder="새 룰셋 이름"
+              class="input-field"
+            >
+            <button id="addRuleSetBtn" class="btn btn-primary">+ 생성</button>
+          </div>
+
+          <div class="input-group">
+            <select id="rulesetSelect" class="input-field">
+              <option value="">룰셋을 선택하세요</option>
+            </select>
+            <button id="removeRuleSetBtn" class="btn btn-danger">🗑️ 삭제</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 섹션 2: 카드 추가 -->
+      <section class="section">
+        <h2>➕ 카드 추가</h2>
+
+        <form id="cardForm" class="card-form">
+          <div class="form-group">
+            <label for="cardName">카드 이름 <span class="required">*</span></label>
+            <input 
+              type="text" 
+              id="cardName" 
+              placeholder="예: 파이어드래곤" 
+              class="input-field"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="cardEffect">효과 (설명)</label>
+            <textarea 
+              id="cardEffect" 
+              placeholder="카드의 효과를 설명하세요"
+              class="input-field"
+              rows="3"
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="cardNumbers">스탯 (JSON)</label>
+            <input 
+              type="text" 
+              id="cardNumbers" 
+              placeholder='{"level": 5, "hp": 100, "cost": 3}'
+              class="input-field"
+              value="{}"
+            >
+            <small>JSON 형식으로 자유롭게 정의 가능</small>
+          </div>
+
+          <div class="form-group">
+            <label for="cardColor">색상</label>
+            <input 
+              type="color" 
+              id="cardColor" 
+              class="input-field"
+              value="#cccccc"
+            >
+          </div>
+
+          <button type="submit" id="addCardBtn" class="btn btn-primary btn-large">
+            🔵 카드 추가
+          </button>
+        </form>
+      </section>
+
+      <!-- 섹션 3: 카드 목록 -->
+      <section class="section">
+        <h2>📋 카드 목록</h2>
+        <div id="cardsContainer" class="cards-container">
+          <p style="color: #999; text-align: center;">카드를 추가하세요</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>카드 게임 에디터 v1.0 | 로컬 저장소 사용</p>
+    </footer>
+  </div>
+
+  <!-- 스크립트 로드 순서 중요 -->
+  <script src="Card.js"></script>
+  <script src="RuleSet.js"></script>
+  <script src="GameStorage.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
