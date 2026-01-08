@@ -29,6 +29,15 @@ class CardGameApp {
     this.cardColorInput = document.getElementById('cardColor');
     this.addCardBtn = document.getElementById('addCardBtn');
 
+    // 공유 관련
+    this.exportBtn = document.getElementById('exportBtn');
+    this.importBtn = document.getElementById('importBtn');
+    this.importInput = document.getElementById('importInput');
+    this.shareCodeModal = document.getElementById('shareCodeModal');
+    this.shareCodeText = document.getElementById('shareCodeText');
+    this.copyShareCodeBtn = document.getElementById('copyShareCodeBtn');
+    this.closeModalBtn = document.getElementById('closeModalBtn');
+
     // 상태 표시
     this.statusText = document.getElementById('statusText');
   }
@@ -38,10 +47,51 @@ class CardGameApp {
     this.ruleSetSelect.addEventListener('change', () => this.onRuleSetChanged());
     this.addRuleSetBtn.addEventListener('click', () => this.onAddRuleSet());
     this.removeRuleSetBtn.addEventListener('click', () => this.onRemoveRuleSet());
-    this.addCardBtn.addEventListener('click', () => this.onAddCard());
-    this.cardForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      this.onAddCard();
+    
+    // 카드 추가 - 폼 제출과 버튼 클릭 모두 처리
+    if (this.cardForm) {
+      this.cardForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        console.log('폼 제출 이벤트');
+        this.onAddCard();
+      });
+    }
+    
+    if (this.addCardBtn) {
+      this.addCardBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        console.log('addCardBtn 클릭 이벤트');
+        this.onAddCard();
+      });
+    }
+
+    // 공유 관련 이벤트
+    this.exportBtn.addEventListener('click', () => this.onExport());
+    this.importBtn.addEventListener('click', () => this.importInput.click());
+    this.importInput.addEventListener('change', (e) => this.onImportFile(e));
+    this.copyShareCodeBtn.addEventListener('click', () => this.copyShareCode());
+    this.closeModalBtn.addEventListener('click', () => this.closeShareModal());
+
+    // 코드 직접 입력으로 Import
+    const pasteImportBtn = document.getElementById('pasteImportBtn');
+    const importCodeInput = document.getElementById('importCodeInput');
+    if (pasteImportBtn) {
+      pasteImportBtn.addEventListener('click', () => {
+        const code = importCodeInput.value.trim();
+        if (code) {
+          this.onImportText(code);
+          importCodeInput.value = '';
+        } else {
+          this.updateStatus('⚠️ 공유 코드를 입력하세요');
+        }
+      });
+    }
+
+    // 모달 외부 클릭으로 닫기
+    window.addEventListener('click', (e) => {
+      if (e.target === this.shareCodeModal) {
+        this.closeShareModal();
+      }
     });
   }
 
@@ -128,29 +178,39 @@ class CardGameApp {
 
   // ============ 카드 관리 ============
   onAddCard() {
+    console.log('onAddCard 호출됨');
+    console.log('currentRuleSet:', this.currentRuleSet);
+    
     if (!this.currentRuleSet) {
-      this.updateStatus('먼저 룰셋을 선택하세요');
+      this.updateStatus('⚠️ 먼저 룰셋을 선택하세요');
       return;
     }
 
     const name = this.cardNameInput.value.trim();
     const effect = this.cardEffectInput.value.trim();
 
+    console.log('이름 입력값:', name);
+    console.log('효과 입력값:', effect);
+
     if (!name) {
-      this.updateStatus('카드 이름을 입력하세요');
+      this.updateStatus('⚠️ 카드 이름을 입력하세요');
       return;
     }
 
-    // numbers 파싱
+    // numbers 파싱 (더 관대한 처리)
     let numbers = {};
-    try {
-      const numbersText = this.cardNumbersInput.value.trim();
-      if (numbersText) {
+    const numbersText = this.cardNumbersInput.value.trim();
+    
+    if (numbersText && numbersText !== '{}') {
+      try {
         numbers = JSON.parse(numbersText);
+      } catch (e) {
+        console.warn('JSON 파싱 경고:', e);
+        console.warn('입력된 텍스트:', numbersText);
+        // 파싱 실패시 사용자에게 알리되, 빈 객체로 계속 진행
+        this.updateStatus(`⚠️ 스탯이 유효하지 않은 JSON입니다. 기본값({})으로 저장됩니다. 예: {"level": 5}`);
+        numbers = {};
       }
-    } catch (e) {
-      this.updateStatus('numbers JSON 형식이 잘못되었습니다');
-      return;
     }
 
     // RGB 색상 변환
@@ -164,6 +224,8 @@ class CardGameApp {
       numbers,
       color
     });
+
+    console.log('생성된 카드:', card);
 
     this.currentRuleSet.addCard(card);
     this.saveData();
@@ -257,6 +319,199 @@ class CardGameApp {
     setTimeout(() => {
       this.statusText.textContent = '준비 완료';
     }, 3000);
+  }
+
+  // ============ 카드풀 공유: Export/Import ============
+
+  // CSV 포맷으로 카드 데이터 생성
+  ruleSetToCSV(ruleSet) {
+    // CSV 헤더
+    const headers = ['name', 'effect', 'numbers', 'color_r', 'color_g', 'color_b'];
+    const rows = [headers.join(',')];
+
+    // 각 카드를 CSV 행으로 변환
+    ruleSet.cards.forEach(card => {
+      const row = [
+        this.escapeCSV(card.name),
+        this.escapeCSV(card.effect),
+        this.escapeCSV(JSON.stringify(card.numbers || {})),
+        card.color?.r || 200,
+        card.color?.g || 200,
+        card.color?.b || 200
+      ];
+      rows.push(row.join(','));
+    });
+
+    return rows.join('\n');
+  }
+
+  // CSV를 카드 배열로 파싱
+  csvToCards(csvText) {
+    const lines = csvText.trim().split('\n');
+    if (lines.length < 1) return [];
+
+    const headers = lines[0].split(',').map(h => h.trim());
+    const cards = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const values = this.parseCSVLine(lines[i]);
+      
+      if (values.length < 6) continue;
+
+      const cardData = {
+        name: values[0],
+        effect: values[1],
+        numbers: {},
+        color: { r: 200, g: 200, b: 200 }
+      };
+
+      // numbers 파싱
+      try {
+        if (values[2]) {
+          cardData.numbers = JSON.parse(values[2]);
+        }
+      } catch (e) {
+        console.warn('CSV numbers 파싱 실패:', values[2]);
+      }
+
+      // 색상 파싱
+      const r = parseInt(values[3]);
+      const g = parseInt(values[4]);
+      const b = parseInt(values[5]);
+      if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
+        cardData.color = { r, g, b };
+      }
+
+      cards.push(new Card(cardData));
+    }
+
+    return cards;
+  }
+
+  // CSV 셀 이스케이프
+  escapeCSV(value) {
+    if (value === null || value === undefined) return '';
+    const str = String(value);
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  // CSV 라인 파싱 (따옴표 처리)
+  parseCSVLine(line) {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      const nextChar = line[i + 1];
+
+      if (char === '"') {
+        if (inQuotes && nextChar === '"') {
+          current += '"';
+          i++; // 다음 따옴표 스킵
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+
+    result.push(current.trim());
+    return result;
+  }
+
+  // Export: Base64 코드 생성
+  onExport() {
+    if (!this.currentRuleSet) {
+      this.updateStatus('⚠️ 선택된 룰셋이 없습니다');
+      return;
+    }
+
+    const csv = this.ruleSetToCSV(this.currentRuleSet);
+    const base64 = btoa(unescape(encodeURIComponent(csv)));
+
+    this.showShareCodeModal(base64);
+    this.updateStatus('✅ 공유 코드 생성 완료');
+  }
+
+  // Import: 텍스트 입력으로 Base64 디코딩
+  onImportText(base64Code) {
+    try {
+      const csv = decodeURIComponent(escape(atob(base64Code)));
+      const cards = this.csvToCards(csv);
+
+      if (cards.length === 0) {
+        this.updateStatus('⚠️ 카드 데이터가 없습니다');
+        return;
+      }
+
+      if (!this.currentRuleSet) {
+        this.updateStatus('⚠️ 선택된 룰셋이 없습니다');
+        return;
+      }
+
+      // 기존 카드 모두 삭제
+      const prevCount = this.currentRuleSet.cards.length;
+      this.currentRuleSet.cards = [];
+
+      // 새로운 카드 추가
+      cards.forEach(card => {
+        this.currentRuleSet.addCard(card);
+      });
+
+      this.saveData();
+      this.renderCards();
+      this.updateStatus(`✅ 기존 ${prevCount}개 카드 제거 → ${cards.length}개 카드로 대체되었습니다`);
+    } catch (e) {
+      console.error('Import 실패:', e);
+      this.updateStatus('⚠️ 유효하지 않은 공유 코드입니다');
+    }
+  }
+
+  // Import: 파일 업로드
+  onImportFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result;
+      if (typeof content === 'string') {
+        this.onImportText(content.trim());
+      }
+    };
+    reader.readAsText(file);
+
+    // 입력 초기화
+    this.importInput.value = '';
+  }
+
+  // 공유 코드 모달 표시
+  showShareCodeModal(base64Code) {
+    this.shareCodeText.value = base64Code;
+    this.shareCodeModal.style.display = 'block';
+  }
+
+  // 공유 코드 모달 닫기
+  closeShareModal() {
+    this.shareCodeModal.style.display = 'none';
+  }
+
+  // 공유 코드 복사
+  copyShareCode() {
+    const code = this.shareCodeText.value;
+    navigator.clipboard.writeText(code).then(() => {
+      this.updateStatus('✅ 공유 코드가 복사되었습니다');
+    }).catch(() => {
+      this.updateStatus('⚠️ 복사 실패');
+    });
   }
 }
 
