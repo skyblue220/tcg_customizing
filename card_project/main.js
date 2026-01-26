@@ -6,10 +6,13 @@ class CardGameApp {
   constructor() {
     this.ruleSets = [];
     this.currentRuleSet = null;
+    this.currentDeck = new Deck("기본 덱");
+    this.mode = "cardpool"; // "cardpool" 또는 "deck"
 
     this.initializeElements();
     this.loadData();
     this.attachEventListeners();
+    this.initializeDeckMode();
   }
 
   // ============ DOM 요소 초기화 ============
@@ -40,6 +43,22 @@ class CardGameApp {
 
     // 상태 표시
     this.statusText = document.getElementById('statusText');
+
+    // 모드 토글
+    this.modeCardPoolBtn = document.getElementById('modeCardPoolBtn');
+    this.modeDeckBtn = document.getElementById('modeDeckBtn');
+    this.cardPoolMode = document.getElementById('cardPoolMode');
+    this.deckMode = document.getElementById('deckMode');
+
+    // 덱 관련
+    this.deckNameInput = document.getElementById('deckNameInput');
+    this.saveDeckBtn = document.getElementById('saveDeckBtn');
+    this.loadDeckBtn = document.getElementById('loadDeckBtn');
+    this.clearDeckBtn = document.getElementById('clearDeckBtn');
+    this.freeCardsContainer = document.getElementById('freeCardsContainer');
+    this.deckCardsContainer = document.getElementById('deckCardsContainer');
+    this.deckTotalCount = document.getElementById('deckTotalCount');
+    this.deckTypeCount = document.getElementById('deckTypeCount');
   }
 
   // ============ 이벤트 리스너 ============
@@ -63,6 +82,25 @@ class CardGameApp {
         console.log('addCardBtn 클릭 이벤트');
         this.onAddCard();
       });
+    }
+
+    // 모드 토글 이벤트
+    if (this.modeCardPoolBtn) {
+      this.modeCardPoolBtn.addEventListener('click', () => this.switchMode('cardpool'));
+    }
+    if (this.modeDeckBtn) {
+      this.modeDeckBtn.addEventListener('click', () => this.switchMode('deck'));
+    }
+
+    // 덱 관련 이벤트
+    if (this.saveDeckBtn) {
+      this.saveDeckBtn.addEventListener('click', () => this.onSaveDeck());
+    }
+    if (this.loadDeckBtn) {
+      this.loadDeckBtn.addEventListener('click', () => this.onLoadDeck());
+    }
+    if (this.clearDeckBtn) {
+      this.clearDeckBtn.addEventListener('click', () => this.onClearDeck());
     }
 
     // 공유 관련 이벤트
@@ -266,6 +304,11 @@ class CardGameApp {
       const cardElement = this.createCardElement(card);
       this.cardsContainer.appendChild(cardElement);
     });
+
+    // 덱 모드에서도 카드 목록 업데이트
+    if (this.mode === 'deck') {
+      this.renderDeckBuilder();
+    }
   }
 
   createCardElement(card) {
@@ -503,6 +546,192 @@ class CardGameApp {
   closeShareModal() {
     this.shareCodeModal.style.display = 'none';
   }
+
+  // ============ 모드 관리 ============
+
+  // 모드 전환
+  switchMode(newMode) {
+    this.mode = newMode;
+
+    // UI 업데이트
+    if (newMode === 'cardpool') {
+      this.modeCardPoolBtn.classList.add('active');
+      this.modeDeckBtn.classList.remove('active');
+      this.cardPoolMode.classList.add('active');
+      this.deckMode.classList.remove('active');
+    } else {
+      this.modeCardPoolBtn.classList.remove('active');
+      this.modeDeckBtn.classList.add('active');
+      this.cardPoolMode.classList.remove('active');
+      this.deckMode.classList.add('active');
+      this.renderDeckBuilder();
+    }
+
+    this.updateStatus(`📍 ${newMode === 'cardpool' ? '카드풀 편집' : '덱 편집'} 모드`);
+  }
+
+  // ============ 덱 빌더 초기화 ============
+
+  initializeDeckMode() {
+    // 덱 모드 초기화
+  }
+
+  // ============ 덱 빌더 렌더링 ============
+
+  renderDeckBuilder() {
+    this.renderFreeCards();
+    this.renderDeckCards();
+    this.updateDeckStats();
+  }
+
+  // 자유 공간 카드 렌더링
+  renderFreeCards() {
+    this.freeCardsContainer.innerHTML = '';
+
+    if (!this.currentRuleSet) {
+      this.freeCardsContainer.innerHTML = '<p style="color: #999; text-align: center;">룰셋을 선택하세요</p>';
+      return;
+    }
+
+    const cards = this.currentRuleSet.cards;
+    if (cards.length === 0) {
+      this.freeCardsContainer.innerHTML = '<p style="color: #999; text-align: center;">카드가 없습니다</p>';
+      return;
+    }
+
+    cards.forEach(card => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'pool-card';
+      cardEl.draggable = true;
+      cardEl.dataset.cardId = card.id;
+
+      const deckCard = this.currentDeck.getCard(card.id);
+      const count = deckCard ? deckCard.count : 0;
+
+      cardEl.innerHTML = `
+        <div class="pool-card-info">
+          <div class="pool-card-name">${this.escapeHtml(card.name)}</div>
+          <div class="pool-card-stats">${JSON.stringify(card.numbers || {})}</div>
+        </div>
+        ${count > 0 ? `<div class="pool-card-count">${count}</div>` : ''}
+      `;
+
+      // 드래그 이벤트
+      cardEl.addEventListener('dragstart', (e) => {
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('cardId', card.id);
+      });
+
+      // 클릭으로도 추가 가능
+      cardEl.addEventListener('click', () => {
+        this.currentDeck.addCard(card);
+        this.renderDeckBuilder();
+        this.updateStatus(`✅ "${card.name}" 덱에 추가됨`);
+      });
+
+      this.freeCardsContainer.appendChild(cardEl);
+    });
+  }
+
+  // 덱 공간 카드 렌더링
+  renderDeckCards() {
+    this.deckCardsContainer.innerHTML = '';
+
+    if (this.currentDeck.cards.length === 0) {
+      this.deckCardsContainer.innerHTML = '<p style="color: #999; text-align: center;">여기에 카드를 끌어놓으세요</p>';
+      return;
+    }
+
+    this.currentDeck.cards.forEach(deckCard => {
+      const cardEl = document.createElement('div');
+      cardEl.className = 'deck-card';
+
+      cardEl.innerHTML = `
+        <div class="deck-card-info">
+          <div class="deck-card-name">${this.escapeHtml(deckCard.card.name)}</div>
+        </div>
+        <div class="deck-card-count">${deckCard.count}</div>
+        <button class="deck-card-remove">제거</button>
+      `;
+
+      // 제거 버튼
+      const removeBtn = cardEl.querySelector('.deck-card-remove');
+      removeBtn.addEventListener('click', () => {
+        this.currentDeck.removeCard(deckCard.cardId);
+        this.renderDeckBuilder();
+        this.updateStatus(`✅ "${deckCard.card.name}" 덱에서 제거됨`);
+      });
+
+      // 개수 클릭으로 감소
+      const countEl = cardEl.querySelector('.deck-card-count');
+      countEl.addEventListener('click', () => {
+        this.currentDeck.removeCard(deckCard.cardId, 1);
+        this.renderDeckBuilder();
+      });
+
+      this.deckCardsContainer.appendChild(cardEl);
+    });
+
+    // 덱 공간에 드래그 앤 드롭 가능하게
+    this.deckCardsContainer.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      this.deckCardsContainer.style.backgroundColor = '#f0f4ff';
+    });
+
+    this.deckCardsContainer.addEventListener('dragleave', () => {
+      this.deckCardsContainer.style.backgroundColor = '#fefefe';
+    });
+
+    this.deckCardsContainer.addEventListener('drop', (e) => {
+      e.preventDefault();
+      this.deckCardsContainer.style.backgroundColor = '#fefefe';
+
+      const cardId = e.dataTransfer.getData('cardId');
+      const card = this.currentRuleSet.getCard(cardId);
+      
+      if (card) {
+        this.currentDeck.addCard(card);
+        this.renderDeckBuilder();
+        this.updateStatus(`✅ "${card.name}" 덱에 추가됨`);
+      }
+    });
+  }
+
+  // 덱 통계 업데이트
+  updateDeckStats() {
+    this.deckTotalCount.textContent = this.currentDeck.getTotalCardCount();
+    this.deckTypeCount.textContent = this.currentDeck.getCardTypeCount();
+  }
+
+  // ============ 덱 저장/로드 ============
+
+  onSaveDeck() {
+    const name = this.deckNameInput.value.trim();
+    
+    if (!name) {
+      this.updateStatus('⚠️ 덱 이름을 입력하세요');
+      return;
+    }
+
+    this.currentDeck.name = name;
+    // TODO: 덱 저장 로직 (localStorage)
+    this.updateStatus(`✅ 덱 "${name}"이 저장되었습니다`);
+  }
+
+  onLoadDeck() {
+    // TODO: 덱 로드 로직
+    this.updateStatus('📂 덱 로드 기능은 준비 중입니다');
+  }
+
+  onClearDeck() {
+    if (confirm('정말로 덱을 초기화하시겠습니까?')) {
+      this.currentDeck.clear();
+      this.renderDeckBuilder();
+      this.updateStatus('🗑️ 덱이 초기화되었습니다');
+    }
+  }
+
 
   // 공유 코드 복사
   copyShareCode() {

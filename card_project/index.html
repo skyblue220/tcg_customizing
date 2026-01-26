@@ -9,9 +9,19 @@
 <body>
   <div class="container">
     <header>
-      <h1> 카드 게임 에디터</h1>
-      <p>룰셋별 카드 편집 시스템</p>
+      <h1>📇 카드 게임 에디터</h1>
+      <p>카드풀 관리 및 덱 빌딩</p>
     </header>
+
+    <!-- 모드 토글 버튼 -->
+    <div class="mode-toggle">
+      <button id="modeCardPoolBtn" class="mode-btn active" data-mode="cardpool">
+        🎴 카드풀 편집
+      </button>
+      <button id="modeDeckBtn" class="mode-btn" data-mode="deck">
+        📋 덱 편집
+      </button>
+    </div>
 
     <!-- 상태 표시 -->
     <div class="status-bar">
@@ -19,8 +29,10 @@
     </div>
 
     <main>
-      <!-- 섹션 1: 룰셋 관리 -->
-      <section class="section">
+      <!-- ========== 카드풀 편집 모드 ========== -->
+      <div id="cardPoolMode" class="mode-content active">
+        <!-- 섹션 1: 룰셋 관리 -->
+        <section class="section">
         <h2>🎮 룰셋 관리</h2>
         
         <div class="ruleset-controls">
@@ -135,10 +147,62 @@
           <button id="pasteImportBtn" class="btn btn-primary" style="margin-top: 8px;">🔗 코드에서 Import</button>
         </div>
       </section>
+    </div>
+    <!-- ========== 카드풀 편집 모드 끝 ========== -->
+
+    <!-- ========== 덱 편집 모드 ========== -->
+    <div id="deckMode" class="mode-content">
+      <!-- 섹션: 덱 관리 -->
+      <section class="section">
+        <h2>📋 덱 관리</h2>
+        
+        <div class="deck-controls">
+          <div class="input-group">
+            <input 
+              type="text" 
+              id="deckNameInput" 
+              placeholder="덱 이름 입력"
+              class="input-field"
+            >
+            <button id="saveDeckBtn" class="btn btn-primary">💾 덱 저장</button>
+            <button id="loadDeckBtn" class="btn btn-primary">📂 덱 로드</button>
+            <button id="clearDeckBtn" class="btn btn-danger">🗑️ 덱 초기화</button>
+          </div>
+        </div>
+
+        <!-- 덱 상태 -->
+        <div class="deck-stats">
+          <span>총 카드: <strong id="deckTotalCount">0</strong>장</span>
+          <span>카드 종류: <strong id="deckTypeCount">0</strong>종</span>
+        </div>
+      </section>
+
+      <!-- 덱 빌딩 영역 -->
+      <section class="section deck-builder">
+        <div class="deck-workspace">
+          <!-- 자유 공간 (카드풀) -->
+          <div class="deck-section">
+            <h3>📚 자유 공간 (카드풀)</h3>
+            <div id="freeCardsContainer" class="cards-pool">
+              <p style="color: #999; text-align: center;">룰셋을 선택하세요</p>
+            </div>
+          </div>
+
+          <!-- 덱 공간 -->
+          <div class="deck-section">
+            <h3>🎴 덱 공간</h3>
+            <div id="deckCardsContainer" class="deck-pool">
+              <p style="color: #999; text-align: center;">여기에 카드를 끌어놓으세요</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <!-- ========== 덱 편집 모드 끝 ========== -->
     </main>
 
     <footer>
-      <p>카드 게임 에디터 v1.0 | 로컬 저장소 사용</p>
+      <p>카드 게임 에디터 v2.0 | 카드풀 & 덱 빌더</p>
     </footer>
   </div>
 
@@ -168,6 +232,7 @@
   <!-- 스크립트 로드 순서 중요 -->
   <script src="Card.js"></script>
   <script src="RuleSet.js"></script>
+  <script src="Deck.js"></script>
   <script src="GameStorage.js"></script>
   <script src="main.js"></script>
   <script src="demo.js"></script>
